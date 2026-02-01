@@ -1,0 +1,10 @@
+[package]
+name = "snake_game_v1"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+
+[[bin]]
+name = "snake_rust"
+path = "main.rs"

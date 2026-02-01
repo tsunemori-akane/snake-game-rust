@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>www</title>
+</head>
+
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+
+</html>
+
+<!-- 1 means 1 page of memory, page has around 64kb-->
+<!-- (module
+(import "console" "log" (func $log))
+(import "console" "error" (func $error))
+(memory (import "js" "mem") 1)
+(data (i32.const 0) "Hi")
+(func $sum (param $a i32) (param $b i32) (result i32)
+call $log
+call $error
+local.get $a
+local.get $b
+i32.add
+)
+(export "sum" (func $sum))
+) -->
