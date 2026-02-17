@@ -3,16 +3,16 @@
 // import viteLogo from '/vite.svg'
 import { useEffect, useState } from "react";
 import "./App.css";
-import { getWasmResult } from "./wasm_handle";
+import __wbg_init, { greet } from "snake_game";
 
 function App() {
   const [data, setData] = useState<null | string | number>(null);
+
   useEffect(() => {
-    const fetchData = async () => {
-      const result = await getWasmResult();
-      setData(result);
-    };
-    fetchData();
+    __wbg_init().then((_) => {
+      greet("Alexsandra");
+      setData("Alexsandra Plankevich");
+    });
   }, []);
   return (
     <div>
