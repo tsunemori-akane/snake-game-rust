@@ -1,15 +1,21 @@
 import { useEffect, useState } from "react";
 import "./App.css";
 import __wbg_init, { World } from "snake_game";
-import Canvas from "./useCanvas/canvas";
+import useCanvas from "./useCanvas/canvasHook";
 
 function App() {
   const [canvas_width, setWidth] = useState<number>(0);
+  const [head_index, setHeadIndex] = useState<number>(0);
   const [world, setWorld] = useState<World | null>(null);
   const CELL_SIZE = 20;
+  const contextType = "2d";
+  const SPEED = 30;
+  const WORLD_WIDTH = 12;
+  const SNAME_SPAWN_IDX = Date.now() % (WORLD_WIDTH * WORLD_WIDTH);
+  let tick = 1;
   useEffect(() => {
     __wbg_init().then((_) => {
-      const _world = World.new();
+      const _world = World.new(WORLD_WIDTH, SNAME_SPAWN_IDX);
       const _w = _world.width() * CELL_SIZE;
       setWidth(_w);
       setWorld(_world);
@@ -43,22 +49,33 @@ function App() {
 
     ctx.stroke();
   }
-  const componentDraw = (ctx: CanvasRenderingContext2D): void => {
+
+  function paint(ctx: CanvasRenderingContext2D) {
+    drawWorld(ctx);
+    drawSnake(ctx);
+  }
+  const draw = (ctx: CanvasRenderingContext2D, frameCount: number): void => {
     if (world) {
-      drawWorld(ctx);
-      drawSnake(ctx);
+      if (tick + Math.floor(frameCount / (SPEED * tick)) > tick) {
+        tick += 1;
+
+        ctx.clearRect(
+          0,
+          0,
+          canvasRef.current!.width,
+          canvasRef.current!.height,
+        );
+        paint(ctx);
+        world.update();
+        setHeadIndex(world?.snake_head_idx());
+      }
     }
   };
-
+  const canvasRef = useCanvas({ contextType, draw });
   return (
     <div>
-      <p className="text-[#131313]">Head {world?.snake_head_idx()}</p>
-      <Canvas
-        contextType="2d"
-        draw={componentDraw}
-        width={canvas_width}
-        height={canvas_width}
-      />
+      <p className="text-[#131313]">Head {head_index}</p>
+      <canvas ref={canvasRef} width={canvas_width} height={canvas_width} />
     </div>
   );
 }
