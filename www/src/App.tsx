@@ -1,27 +1,52 @@
 import { useEffect, useState } from "react";
 import "./App.css";
-import __wbg_init, { World } from "snake_game";
+import __wbg_init, { World, Direction, type InitOutput } from "snake_game";
 import useCanvas from "./useCanvas/canvasHook";
 
 function App() {
   const [canvas_width, setWidth] = useState<number>(0);
   const [head_index, setHeadIndex] = useState<number>(0);
   const [world, setWorld] = useState<World | null>(null);
+  const [wasmObj, setWasmObj] = useState<InitOutput | null>(null);
   const CELL_SIZE = 20;
   const contextType = "2d";
-  const SPEED = 30;
+  const SPEED = 15;
   const WORLD_WIDTH = 12;
   const SNAME_SPAWN_IDX = Date.now() % (WORLD_WIDTH * WORLD_WIDTH);
   let tick = 1;
   useEffect(() => {
-    __wbg_init().then((_) => {
+    __wbg_init().then((wasm) => {
       const _world = World.new(WORLD_WIDTH, SNAME_SPAWN_IDX);
       const _w = _world.width() * CELL_SIZE;
+      setWasmObj(wasm);
       setWidth(_w);
       setWorld(_world);
     });
   }, []);
-
+  useEffect(() => {
+    if (world) {
+      window.addEventListener("keydown", handlePressArrowKey);
+      return () => {
+        window.removeEventListener("keydown", handlePressArrowKey);
+      };
+    }
+  }, [world]);
+  function handlePressArrowKey(event: KeyboardEvent) {
+    switch (event.code) {
+      case "ArrowUp":
+        world?.change_snake_dir(Direction.Up);
+        break;
+      case "ArrowRight":
+        world?.change_snake_dir(Direction.Right);
+        break;
+      case "ArrowDown":
+        world?.change_snake_dir(Direction.Down);
+        break;
+      case "ArrowLeft":
+        world?.change_snake_dir(Direction.Left);
+        break;
+    }
+  }
   function drawWorld(ctx: CanvasRenderingContext2D) {
     ctx.beginPath();
 
@@ -39,13 +64,19 @@ function App() {
   }
 
   function drawSnake(ctx: CanvasRenderingContext2D) {
+    const snakeCells = new Uint32Array(
+      wasmObj!.memory.buffer,
+      world?.snake_cells(),
+      world?.snake_length(),
+    );
     const worldWidth = world!.width();
-    const snakeIdx = world!.snake_head_idx();
-    const col = snakeIdx % worldWidth;
-    const row = Math.floor(snakeIdx / worldWidth);
-
-    ctx.beginPath();
-    ctx.fillRect(col * CELL_SIZE, row * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+    snakeCells?.forEach((cellIdx, i) => {
+      const col = cellIdx % worldWidth;
+      const row = Math.floor(cellIdx / worldWidth);
+      ctx.fillStyle = i === 0 ? "#7878db" : "#000000";
+      ctx.beginPath();
+      ctx.fillRect(col * CELL_SIZE, row * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+    });
 
     ctx.stroke();
   }
@@ -58,7 +89,6 @@ function App() {
     if (world) {
       if (tick + Math.floor(frameCount / (SPEED * tick)) > tick) {
         tick += 1;
-
         ctx.clearRect(
           0,
           0,
@@ -66,7 +96,7 @@ function App() {
           canvasRef.current!.height,
         );
         paint(ctx);
-        world.update();
+        world.step();
         setHeadIndex(world?.snake_head_idx());
       }
     }

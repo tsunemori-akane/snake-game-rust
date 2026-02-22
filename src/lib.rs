@@ -4,14 +4,16 @@ use wee_alloc::WeeAlloc;
 #[global_allocator]
 static ALLOC: WeeAlloc = WeeAlloc::INIT;
 
+#[wasm_bindgen]
 #[derive(PartialEq)]
-enum Direction {
-    LEFT,
-    RIGHT,
-    UP,
-    DOWN,
+pub enum Direction {
+    Left,
+    Right,
+    Up,
+    Down,
 }
-struct SnakeCell(usize);
+#[derive(Clone)]
+pub struct SnakeCell(usize);
 
 struct Snake {
     body: Vec<SnakeCell>,
@@ -19,10 +21,15 @@ struct Snake {
 }
 
 impl Snake {
-    fn new(spawn_index: usize) -> Snake {
+    fn new(spawn_index: usize, size: usize) -> Snake {
+        let mut body = vec![];
+
+        for i in 0..size {
+            body.push(SnakeCell(spawn_index - i))
+        }
         Snake {
-            body: vec![SnakeCell(spawn_index)],
-            direction: Direction::RIGHT,
+            body,
+            direction: Direction::Down,
         }
     }
 }
@@ -31,6 +38,7 @@ pub struct World {
     width: usize,
     snake: Snake,
     size: usize,
+    next_cell: Option<SnakeCell>,
 }
 
 #[wasm_bindgen]
@@ -39,7 +47,8 @@ impl World {
         World {
             width,
             size: width * width,
-            snake: Snake::new(snake_idx),
+            snake: Snake::new(snake_idx, 3),
+            next_cell: None,
         }
     }
 
@@ -51,15 +60,72 @@ impl World {
         self.snake.body[0].0
     }
 
-    pub fn update(&mut self) {
-        let snake_idx = self.snake_head_idx();
-        // let row = snake_idx / self.width;
-        if self.snake.direction == Direction::LEFT {
-            self.snake.body[0].0 = (snake_idx - 1) % self.size;
+    pub fn change_snake_dir(&mut self, dir: Direction) {
+        let next_cell = self.gen_next_snake_cell(&dir);
+        if self.snake.body[1].0 == next_cell.0 {
+            return;
         }
+        // self.next_cell = Some(next_cell);
+        self.snake.direction = dir;
+    }
 
-        if self.snake.direction == Direction::RIGHT {
-            self.snake.body[0].0 = (snake_idx + 1) % self.size;
+    pub fn snake_length(&self) -> usize {
+        self.snake.body.len()
+    }
+    // *const is raw pointer
+    // borrowing rules doesn't apply to it
+    pub fn snake_cells(&self) -> *const SnakeCell {
+        self.snake.body.as_ptr()
+    }
+
+    pub fn step(&mut self) {
+        let temp = self.snake.body.clone();
+
+        let next_cell = self.gen_next_snake_cell(&self.snake.direction);
+        self.snake.body[0] = next_cell;
+
+        let len = self.snake.body.len();
+
+        for i in 1..len {
+            self.snake.body[i] = SnakeCell(temp[i - 1].0)
         }
+    }
+    fn gen_next_snake_cell(&self, direction: &Direction) -> SnakeCell {
+        let snake_idx = self.snake_head_idx();
+        let row = snake_idx / self.width;
+        return match direction {
+            Direction::Right => {
+                let treshold = (row + 1) * self.width;
+                if snake_idx + 1 == treshold {
+                    SnakeCell(treshold - self.width)
+                } else {
+                    SnakeCell(snake_idx + 1)
+                }
+            }
+            Direction::Left => {
+                let treshold = row * self.width;
+                if snake_idx == treshold {
+                    SnakeCell(treshold + self.width - 1)
+                } else {
+                    SnakeCell(snake_idx - 1)
+                }
+            }
+            Direction::Up => {
+                let treshold = snake_idx - (row * self.width);
+                if snake_idx == treshold {
+                    SnakeCell(self.size - self.width + treshold)
+                } else {
+                    SnakeCell(snake_idx - self.width)
+                }
+            }
+            Direction::Down => {
+                let treshold = snake_idx + ((self.width - row) * self.width);
+                if snake_idx + self.width == treshold {
+                    SnakeCell(treshold - ((row + 1) * self.width))
+                } else {
+                    SnakeCell(snake_idx + self.width)
+                }
+            }
+        };
     }
 }
