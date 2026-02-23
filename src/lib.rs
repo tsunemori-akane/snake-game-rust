@@ -40,8 +40,8 @@ impl Snake {
 #[wasm_bindgen]
 pub struct World {
     width: usize,
-    snake: Snake,
     size: usize,
+    snake: Snake,
     next_cell: Option<SnakeCell>,
     reward_cell: usize,
 }
@@ -51,14 +51,8 @@ impl World {
     pub fn new(width: usize, snake_idx: usize) -> World {
         let snake = Snake::new(snake_idx, 3);
         let size = width * width;
-        let mut reward_cell;
+        let reward_cell = World::gen_reward_cell(size, &snake.body);
 
-        loop {
-            reward_cell = rnd(size);
-            if !snake.body.contains(&SnakeCell(reward_cell)) {
-                break;
-            }
-        }
         World {
             width,
             size,
@@ -78,6 +72,16 @@ impl World {
         self.snake.body[0].0
     }
 
+    fn gen_reward_cell(max: usize, snake_body: &Vec<SnakeCell>) -> usize {
+        let mut reward_cell;
+        loop {
+            reward_cell = rnd(max);
+            if !snake_body.contains(&SnakeCell(reward_cell)) {
+                break;
+            }
+        }
+        reward_cell
+    }
     pub fn change_snake_dir(&mut self, dir: Direction) {
         let next_cell = self.gen_next_snake_cell(&dir);
         if self.snake.body[1].0 == next_cell.0 {
@@ -113,6 +117,17 @@ impl World {
 
         for i in 1..len {
             self.snake.body[i] = SnakeCell(temp[i - 1].0)
+        }
+
+        // consume reward cell
+        if self.reward_cell == self.snake_head_idx() {
+            if self.snake_length() < self.size {
+                self.reward_cell = World::gen_reward_cell(self.size, &self.snake.body);
+            } else {
+                self.reward_cell = 10000
+            }
+            // [3,4,5] -> [3,4,5,4] actually can push any value?
+            self.snake.body.push(SnakeCell(self.snake.body[1].0));
         }
     }
     fn gen_next_snake_cell(&self, direction: &Direction) -> SnakeCell {

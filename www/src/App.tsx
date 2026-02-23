@@ -10,7 +10,7 @@ function App() {
   const [wasmObj, setWasmObj] = useState<InitOutput | null>(null);
   const CELL_SIZE = 20;
   const contextType = "2d";
-  const SPEED = 15;
+  const SPEED = 20;
   const WORLD_WIDTH = 12;
   const SNAME_SPAWN_IDX = rnd(WORLD_WIDTH * WORLD_WIDTH);
   let tick = 1;
