@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import "./App.css";
 import __wbg_init, { World, Direction, type InitOutput } from "snake_game";
 import useCanvas from "./useCanvas/canvasHook";
-
+import { rnd } from "@/utils/rnd.ts";
 function App() {
   const [canvas_width, setWidth] = useState<number>(0);
   const [head_index, setHeadIndex] = useState<number>(0);
@@ -12,7 +12,7 @@ function App() {
   const contextType = "2d";
   const SPEED = 15;
   const WORLD_WIDTH = 12;
-  const SNAME_SPAWN_IDX = Date.now() % (WORLD_WIDTH * WORLD_WIDTH);
+  const SNAME_SPAWN_IDX = rnd(WORLD_WIDTH * WORLD_WIDTH);
   let tick = 1;
   useEffect(() => {
     __wbg_init().then((wasm) => {
@@ -63,6 +63,16 @@ function App() {
     ctx.stroke();
   }
 
+  function drawReward(ctx: CanvasRenderingContext2D) {
+    const idx = world!.reward_cell();
+    const worldWidth = world!.width();
+    const col = idx % worldWidth;
+    const row = Math.floor(idx / worldWidth);
+    ctx.fillStyle = "#986d10";
+    ctx.beginPath();
+    ctx.fillRect(col * CELL_SIZE, row * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+    ctx.stroke();
+  }
   function drawSnake(ctx: CanvasRenderingContext2D) {
     const snakeCells = new Uint32Array(
       wasmObj!.memory.buffer,
@@ -84,6 +94,7 @@ function App() {
   function paint(ctx: CanvasRenderingContext2D) {
     drawWorld(ctx);
     drawSnake(ctx);
+    drawReward(ctx);
   }
   const draw = (ctx: CanvasRenderingContext2D, frameCount: number): void => {
     if (world) {

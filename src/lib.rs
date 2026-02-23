@@ -3,6 +3,10 @@ use wasm_bindgen::prelude::*;
 use wee_alloc::WeeAlloc;
 #[global_allocator]
 static ALLOC: WeeAlloc = WeeAlloc::INIT;
+#[wasm_bindgen(module = "/www/src/utils/rnd.ts")]
+extern "C" {
+    fn rnd(max: usize) -> usize;
+}
 
 #[wasm_bindgen]
 #[derive(PartialEq)]
@@ -12,7 +16,7 @@ pub enum Direction {
     Up,
     Down,
 }
-#[derive(Clone)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct SnakeCell(usize);
 
 struct Snake {
@@ -39,23 +43,37 @@ pub struct World {
     snake: Snake,
     size: usize,
     next_cell: Option<SnakeCell>,
+    reward_cell: usize,
 }
 
 #[wasm_bindgen]
 impl World {
     pub fn new(width: usize, snake_idx: usize) -> World {
+        let snake = Snake::new(snake_idx, 3);
+        let size = width * width;
+        let mut reward_cell;
+
+        loop {
+            reward_cell = rnd(size);
+            if !snake.body.contains(&SnakeCell(reward_cell)) {
+                break;
+            }
+        }
         World {
             width,
-            size: width * width,
-            snake: Snake::new(snake_idx, 3),
+            size,
+            snake,
             next_cell: None,
+            reward_cell,
         }
     }
 
     pub fn width(&self) -> usize {
         self.width
     }
-
+    pub fn reward_cell(&self) -> usize {
+        self.reward_cell
+    }
     pub fn snake_head_idx(&self) -> usize {
         self.snake.body[0].0
     }
@@ -65,7 +83,7 @@ impl World {
         if self.snake.body[1].0 == next_cell.0 {
             return;
         }
-        // self.next_cell = Some(next_cell);
+        self.next_cell = Some(next_cell);
         self.snake.direction = dir;
     }
 
@@ -81,8 +99,15 @@ impl World {
     pub fn step(&mut self) {
         let temp = self.snake.body.clone();
 
-        let next_cell = self.gen_next_snake_cell(&self.snake.direction);
-        self.snake.body[0] = next_cell;
+        match self.next_cell {
+            Some(cell) => {
+                self.snake.body[0] = cell;
+                self.next_cell = None;
+            }
+            None => {
+                self.snake.body[0] = self.gen_next_snake_cell(&self.snake.direction);
+            }
+        }
 
         let len = self.snake.body.len();
 
