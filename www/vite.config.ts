@@ -16,6 +16,12 @@ export default defineConfig({
   ],
 
   server: {
+    port: 8080,
+    strictPort: true,
+    hmr: {
+      protocol: "ws",
+      host: "localhost",
+    },
     fs: {
       // Allow serving files from one level up to the project root
       allow: [

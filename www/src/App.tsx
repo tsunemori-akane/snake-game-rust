@@ -6,6 +6,7 @@ import { rnd } from "@/utils/rnd.ts";
 function App() {
   const [canvas_width, setWidth] = useState<number>(0);
   const [head_index, setHeadIndex] = useState<number>(0);
+  const [gameStatus, setGameStatus] = useState<string>("play");
   const [world, setWorld] = useState<World | null>(null);
   const [wasmObj, setWasmObj] = useState<InitOutput | null>(null);
   const CELL_SIZE = 20;
@@ -113,9 +114,27 @@ function App() {
     }
   };
   const canvasRef = useCanvas({ contextType, draw });
+
+  function handlePlayBtn() {
+    const gameStatus = world!.game_status();
+    if (gameStatus === undefined) {
+      world?.start_game();
+      setGameStatus(world!.game_status_text());
+    } else {
+      location.reload();
+    }
+  }
+
+  function reset() {}
   return (
     <div>
       <p className="text-[#131313]">Head {head_index}</p>
+      <div className="flex items-center justify-around">
+        <div className="text-[#000000]">status: </div>
+        <button className="bg-gray-400!" onClick={() => handlePlayBtn()}>
+          {gameStatus}
+        </button>
+      </div>
       <canvas ref={canvasRef} width={canvas_width} height={canvas_width} />
     </div>
   );
