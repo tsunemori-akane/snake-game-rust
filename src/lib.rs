@@ -1,103 +1,200 @@
-mod another_lib;
-
-fn outsider() {
-    another_lib::another_mod::another_fn();
-    println!("outside output");
+// wasm-pack build --target web
+use wasm_bindgen::prelude::*;
+use wee_alloc::WeeAlloc;
+#[global_allocator]
+static ALLOC: WeeAlloc = WeeAlloc::INIT;
+#[wasm_bindgen(module = "/www/src/utils/rnd.ts")]
+extern "C" {
+    fn rnd(max: usize) -> usize;
 }
 
-pub mod learning_rust {
-    use std::fmt;
+#[wasm_bindgen]
+#[derive(PartialEq)]
+pub enum Direction {
+    Left,
+    Right,
+    Up,
+    Down,
+}
+#[wasm_bindgen]
+#[derive(Clone, Copy)]
+pub enum GameStatus {
+    Won,
+    Lost,
+    Played,
+}
+#[derive(Clone, Copy, PartialEq)]
+pub struct SnakeCell(usize);
 
-    mod top_level {
-        pub fn hi_there() {
-            println!("Hi There");
+struct Snake {
+    body: Vec<SnakeCell>,
+    direction: Direction,
+}
+
+impl Snake {
+    fn new(spawn_index: usize, size: usize) -> Snake {
+        let mut body = vec![];
+
+        for i in 0..size {
+            body.push(SnakeCell(spawn_index - i))
         }
+        Snake {
+            body,
+            direction: Direction::Down,
+        }
+    }
+}
+#[wasm_bindgen]
+pub struct World {
+    width: usize,
+    size: usize,
+    snake: Snake,
+    next_cell: Option<SnakeCell>,
+    reward_cell: usize,
+    status: Option<GameStatus>,
+}
 
-        pub mod low_level {
-            pub fn hello_world() {
-                println!("Hello world");
+#[wasm_bindgen]
+impl World {
+    pub fn new(width: usize, snake_idx: usize) -> World {
+        let snake = Snake::new(snake_idx, 3);
+        let size = width * width;
+        let reward_cell = World::gen_reward_cell(size, &snake.body);
+
+        World {
+            width,
+            size,
+            snake,
+            next_cell: None,
+            reward_cell,
+            status: None,
+        }
+    }
+
+    pub fn width(&self) -> usize {
+        self.width
+    }
+    pub fn reward_cell(&self) -> usize {
+        self.reward_cell
+    }
+    pub fn snake_head_idx(&self) -> usize {
+        self.snake.body[0].0
+    }
+    pub fn start_game(&mut self) {
+        self.status = Some(GameStatus::Played);
+    }
+
+    pub fn game_status(&self) -> Option<GameStatus> {
+        self.status
+    }
+
+    pub fn game_status_text(&self) -> String {
+        match self.status {
+            Some(GameStatus::Won) => String::from("You have won!"),
+            Some(GameStatus::Lost) => String::from("You have lost!"),
+            Some(GameStatus::Played) => String::from("Playing"),
+            None => String::from("No Status"),
+        }
+    }
+    fn gen_reward_cell(max: usize, snake_body: &Vec<SnakeCell>) -> usize {
+        let mut reward_cell;
+        loop {
+            reward_cell = rnd(max);
+            if !snake_body.contains(&SnakeCell(reward_cell)) {
+                break;
             }
         }
+        reward_cell
     }
-    pub trait Log {
-        fn display_info(&self);
-        fn alert_something(&self) {
-            println!("Default Alert")
+    pub fn change_snake_dir(&mut self, dir: Direction) {
+        let next_cell = self.gen_next_snake_cell(&dir);
+        if self.snake.body[1].0 == next_cell.0 {
+            return;
         }
-    }
-    #[derive(Debug)]
-    pub enum PersonId {
-        Passport(String),
-        IdentityCard(u32, u32, u32),
+        self.next_cell = Some(next_cell);
+        self.snake.direction = dir;
     }
 
-    impl fmt::Display for PersonId {
-        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-            match self {
-                PersonId::Passport(x) => {
-                    write!(f, "{}", x)
+    pub fn snake_length(&self) -> usize {
+        self.snake.body.len()
+    }
+    // *const is raw pointer
+    // borrowing rules doesn't apply to it
+    pub fn snake_cells(&self) -> *const SnakeCell {
+        self.snake.body.as_ptr()
+    }
+
+    pub fn step(&mut self) {
+        match self.status {
+            Some(GameStatus::Played) => {
+                let temp = self.snake.body.clone();
+
+                match self.next_cell {
+                    Some(cell) => {
+                        self.snake.body[0] = cell;
+                        self.next_cell = None;
+                    }
+                    None => {
+                        self.snake.body[0] = self.gen_next_snake_cell(&self.snake.direction);
+                    }
                 }
-                PersonId::IdentityCard(x, y, z) => {
-                    write!(f, "{} {} {}", x, y, z)
+
+                let len = self.snake.body.len();
+
+                for i in 1..len {
+                    self.snake.body[i] = SnakeCell(temp[i - 1].0)
+                }
+
+                // consume reward cell
+                if self.reward_cell == self.snake_head_idx() {
+                    if self.snake_length() < self.size {
+                        self.reward_cell = World::gen_reward_cell(self.size, &self.snake.body);
+                    } else {
+                        self.reward_cell = 10000
+                    }
+                    // [3,4,5] -> [3,4,5,4] actually can push any value?
+                    self.snake.body.push(SnakeCell(self.snake.body[1].0));
                 }
             }
+            _ => {}
         }
     }
-    pub struct Person {
-        name: String,
-        last_name: String,
-        age: u32,
-        id: PersonId,
-    }
-
-    pub struct Animal(pub String);
-
-    impl Log for Animal {
-        fn display_info(&self) {
-            println!("{}", self.0)
-        }
-        fn alert_something(&self) {
-            println!("Aminal Alert")
-        }
-    }
-    impl Log for Person {
-        fn display_info(&self) {
-            // absolute path
-            // crate::learning_rust::top_level::low_level::hello_world();
-            // top_level::hi_there();
-            super::outsider();
-            // "{}-{}-{}-{:?}"
-            println!("{}-{}-{}-{}", self.name, self.last_name, self.age, self.id)
-        }
-    }
-    impl Person {
-        pub fn some_function() {
-            println!("some_function");
-        }
-        pub fn display_age(self: &Self) {
-            println!("current age: {}", self.age)
-        }
-        pub fn change_age(&mut self, new_age: u32) {
-            self.age = new_age;
-        }
-        pub fn new() -> Person {
-            Person {
-                name: "Alexsandra".to_string(),
-                last_name: "Plankevich".to_string(),
-                age: 23,
-                id: PersonId::Passport("G67589979".to_string()),
+    fn gen_next_snake_cell(&self, direction: &Direction) -> SnakeCell {
+        let snake_idx = self.snake_head_idx();
+        let row = snake_idx / self.width;
+        return match direction {
+            Direction::Right => {
+                let treshold = (row + 1) * self.width;
+                if snake_idx + 1 == treshold {
+                    SnakeCell(treshold - self.width)
+                } else {
+                    SnakeCell(snake_idx + 1)
+                }
             }
-        }
-    }
-
-    // impl makes the compiler determine type at the compile
-    pub fn log_info(val: impl Log) {
-        val.alert_something();
-    }
-
-    // dyn says that function should perform dynamic dispatch
-    // decision of excatly which function to call at the runtime
-    pub fn log_info_2(val: &dyn Log) {
-        val.alert_something();
+            Direction::Left => {
+                let treshold = row * self.width;
+                if snake_idx == treshold {
+                    SnakeCell(treshold + self.width - 1)
+                } else {
+                    SnakeCell(snake_idx - 1)
+                }
+            }
+            Direction::Up => {
+                let treshold = snake_idx - (row * self.width);
+                if snake_idx == treshold {
+                    SnakeCell(self.size - self.width + treshold)
+                } else {
+                    SnakeCell(snake_idx - self.width)
+                }
+            }
+            Direction::Down => {
+                let treshold = snake_idx + ((self.width - row) * self.width);
+                if snake_idx + self.width == treshold {
+                    SnakeCell(treshold - ((row + 1) * self.width))
+                } else {
+                    SnakeCell(snake_idx + self.width)
+                }
+            }
+        };
     }
 }
